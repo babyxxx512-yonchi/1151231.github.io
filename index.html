@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2027 跨年倒數 - 新年快樂</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Noto+Serif+TC:wght@500;700&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+            font-family: 'Inter', 'Noto Serif TC', sans-serif;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* 毛玻璃卡片樣式 */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 0 20px rgba(251, 191, 36, 0.08);
+        }
+
+        /* 倒數數字微光效果 */
+        .glow-text {
+            text-shadow: 0 0 20px rgba(251, 191, 36, 0.5), 0 0 40px rgba(245, 158, 11, 0.3);
+        }
+
+        .number-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        /* 賀卡彈出動畫 */
+        #greeting-modal {
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(0.9) translateY(20px);
+            transition: all 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #greeting-modal.show {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1) translateY(0);
+        }
+
+        /* 最後 10 秒巨型倒數動畫 */
+        @keyframes pulseZoom {
+            0% { transform: scale(1.6); opacity: 0; }
+            25% { transform: scale(1); opacity: 1; }
+            80% { transform: scale(0.95); opacity: 1; }
+            100% { transform: scale(0.8); opacity: 0; }
+        }
+        .final-countdown-animate {
+            animation: pulseZoom 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 金黃色 3D 立體文字效果 */
+        .gold-3d-text {
+            color: #ffd700;
+            text-shadow:
+                0 1px 0 #e6b800,
+                0 2px 0 #d4a000,
+                0 3px 0 #bf8f00,
+                0 4px 0 #a87d00,
+                0 5px 0 #8f6a00,
+                0 6px 0 #755600,
+                0 7px 0 #5c4300,
+                0 8px 0 #423000,
+                0 10px 12px rgba(0, 0, 0, 0.85),
+                0 0 25px rgba(255, 215, 0, 0.9),
+                0 0 60px rgba(245, 158, 11, 0.65);
+        }
+    </style>
+</head>
+<body class="text-white select-none">
+
+    <!-- 煙火與星空畫布 -->
+    <canvas id="fireworks-canvas"></canvas>
+
+    <!-- 主要 UI 層 -->
+    <div id="ui-layer" class="relative z-10 flex flex-col items-center justify-center w-full h-full px-4 pointer-events-none">
+        
+        <!-- 頂部標題 -->
+        <div id="header-section" class="text-center mb-6 sm:mb-10 transition-all duration-700">
+            <div class="inline-block px-4 py-1.5 mb-4 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-300 text-xs sm:text-sm tracking-[0.25em] uppercase">
+                Happy New Year 2027
+            </div>
+            <h1 class="text-3xl sm:text-5xl md:text-6xl font-bold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-200 glow-text">
+                跨年倒數計時
+            </h1>
+            <p class="mt-3 text-slate-300 text-sm sm:text-base tracking-widest opacity-80">
+                點擊螢幕任何地方，施放您的專屬煙火
+            </p>
+        </div>
+
+        <!-- 倒數計時面板 -->
+        <div id="countdown-panel" class="glass-panel rounded-3xl p-5 sm:p-8 md:p-10 w-full max-w-2xl transition-all duration-700">
+            <div class="grid grid-cols-4 gap-2 sm:gap-5 text-center">
+                <!-- 天 -->
+                <div class="number-box rounded-2xl p-3 sm:p-5 flex flex-col items-center justify-center">
+                    <span id="days" class="text-2xl sm:text-5xl md:text-6xl font-extrabold text-amber-300 tabular-nums glow-text">00</span>
+                    <span class="text-[10px] sm:text-xs text-slate-400 mt-1 sm:mt-2 tracking-[0.2em] uppercase">Days 天</span>
+                </div>
+                <!-- 時 -->
+                <div class="number-box rounded-2xl p-3 sm:p-5 flex flex-col items-center justify-center">
+                    <span id="hours" class="text-2xl sm:text-5xl md:text-6xl font-extrabold text-amber-300 tabular-nums glow-text">00</span>
+                    <span class="text-[10px] sm:text-xs text-slate-400 mt-1 sm:mt-2 tracking-[0.2em] uppercase">Hours 時</span>
+                </div>
+                <!-- 分 -->
+                <div class="number-box rounded-2xl p-3 sm:p-5 flex flex-col items-center justify-center">
+                    <span id="minutes" class="text-2xl sm:text-5xl md:text-6xl font-extrabold text-amber-300 tabular-nums glow-text">00</span>
+                    <span class="text-[10px] sm:text-xs text-slate-400 mt-1 sm:mt-2 tracking-[0.2em] uppercase">Mins 分</span>
+                </div>
+                <!-- 秒 -->
+                <div class="number-box rounded-2xl p-3 sm:p-5 flex flex-col items-center justify-center border-amber-400/30">
+                    <span id="seconds" class="text-2xl sm:text-5xl md:text-6xl font-extrabold text-white tabular-nums glow-text">00</span>
+                    <span class="text-[10px] sm:text-xs text-amber-300 mt-1 sm:mt-2 tracking-[0.2em] uppercase">Secs 秒</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 跨年祝賀卡片 (倒數歸零時彈出) -->
+        <div id="greeting-modal" class="absolute glass-panel rounded-3xl p-8 sm:p-10 w-[90%] max-w-md text-center pointer-events-auto">
+            <div class="text-5xl mb-4 animate-bounce">🎉</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-yellow-400 mb-4 tracking-widest">
+                2027 新年快樂！
+            </h2>
+            <p class="text-slate-200 text-base sm:text-lg leading-relaxed mb-6 font-serif tracking-wide">
+                告別過去的精彩與挑戰，<br>
+                迎接充滿希望的 2027 年！<br>
+                願您在新的一年裡：<br>
+                <span class="text-amber-300 font-bold block mt-2">歲歲平安、萬事順遂、璀璨耀眼！✨</span>
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="copy-wish-btn" class="px-6 py-2.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm tracking-wider transition-all active:scale-95">
+                    複製祝福語
+                </button>
+                <button id="close-modal-btn" class="px-6 py-2.5 rounded-full border border-white/30 hover:bg-white/10 text-white text-sm tracking-wider transition-all active:scale-95">
+                    繼續欣賞煙火
+                </button>
+            </div>
+        </div>
+
+        <!-- 最後 10 秒全螢幕突顯倒數 -->
+        <div id="final-countdown-overlay" class="fixed inset-0 z-30 flex items-center justify-center pointer-events-none hidden">
+            <span id="final-countdown-number" class="text-[11rem] sm:text-[16rem] md:text-[22rem] font-extrabold gold-3d-text select-none leading-none">
+                10
+            </span>
+        </div>
+
+    </div>
+
+    <!-- 提示訊息框 (替代 alert) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-slate-800/90 border border-amber-400/40 text-amber-200 text-sm tracking-wider shadow-xl opacity-0 pointer-events-none transition-all duration-300">
+        已複製祝福語！
+    </div>
+
+    <script>
+        // ==========================================
+        // 0. 畫布與音效全域初始化
+        // ==========================================
+        const canvas = document.getElementById('fireworks-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let soundEnabled = true;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        // ==========================================
+        // 1. 背景音樂清單 (共 3 首，打開後隨機播放一首，結束後接續下一首)
+        // ==========================================
+        const musicPlaylist = [
+            { title: "跨年祝福曲 1", url: "https://files.catbox.moe/5rd6ct.mp3" },
+            { title: "跨年祝福曲 2", url: "https://files.catbox.moe/ejkrlm.mp3" },
+            { title: "跨年祝福曲 3", url: "https://files.catbox.moe/lwydrv.mp3" }
+        ];
+
+        const bgMusic = new Audio();
+        bgMusic.loop = false; // 關閉單曲循環，改由 ended 事件自動接續下一首
+        bgMusic.volume = 0.45;
+        let currentTrackIndex = -1;
+        let bgMusicStarted = false;
+
+        // 過濾出已填寫網址的有效曲目
+        function getValidTracks() {
+            return musicPlaylist
+                .map((track, index) => ({ ...track, originalIndex: index }))
+                .filter(track => track.url && track.url.trim() !== "");
+        }
+
+        function playRandomMusic(forceSwitch = false) {
+            if (!soundEnabled) return;
+            if (bgMusicStarted && !forceSwitch && !bgMusic.paused) return;
+
+            const validTracks = getValidTracks();
+            if (validTracks.length === 0) return;
+
+            let selected;
+            if (validTracks.length === 1) {
+                selected = validTracks[0];
+            } else {
+                do {
+                    selected = validTracks[Math.floor(Math.random() * validTracks.length)];
+                } while (selected.originalIndex === currentTrackIndex && forceSwitch);
+            }
+
+            currentTrackIndex = selected.originalIndex;
+            bgMusic.src = selected.url;
+            bgMusic.play().then(() => {
+                bgMusicStarted = true;
+                if (forceSwitch) {
+                    showToast(`🎵 正在播放：${selected.title}`);
+                }
+            }).catch(err => {
+                console.log("瀏覽器阻擋自動播放，將於首次點擊螢幕時啟動音樂", err);
+            });
+        }
+
+        // 當目前歌曲播放結束後，自動接續播放下一首（隨機且不重複）
+        bgMusic.addEventListener('ended', () => {
+            if (soundEnabled) {
+                playRandomMusic(true);
+            }
+        });
+
+        function playFireworkSound() {
+            if (!soundEnabled) return;
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+            // 煙火綻放的柔和爆音/閃爍音
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(180 + Math.random() * 250, now);
+            osc.frequency.exponentialRampToValueAtTime(40, now + 0.35);
+
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.35);
+        }
+
+        // ==========================================
+        // 2. 星空與煙火粒子系統
+        // ==========================================
+        class Star {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 1.5 + 0.3;
+                this.alpha = Math.random();
+                this.speed = Math.random() * 0.015 + 0.005;
+                this.dir = Math.random() > 0.5 ? 1 : -1;
+            }
+            update() {
+                this.alpha += this.speed * this.dir;
+                if (this.alpha >= 1) { this.alpha = 1; this.dir = -1; }
+                if (this.alpha <= 0.1) { this.alpha = 0.1; this.dir = 1; }
+            }
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 6 + 1.5;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.friction = 0.96;
+                this.gravity = 0.08;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.015 + 0.01;
+                this.size = Math.random() * 2.5 + 1;
+            }
+            update() {
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        const stars = Array.from({ length: 120 }, () => new Star());
+        let particles = [];
+        const colors = ['#fcd34d', '#f59e0b', '#fb7185', '#f472b6', '#60a5fa', '#a78bfa', '#34d399', '#ffffff'];
+
+        function launchFirework(x, y, isMuted = false) {
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const count = 55 + Math.floor(Math.random() * 25);
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+            if (!isMuted) playFireworkSound();
+        }
+
+        // 點擊畫布施放煙火
+        window.addEventListener('pointerdown', (e) => {
+            if (!bgMusicStarted) playRandomMusic(false);
+            if (e.target.closest('button') || e.target.closest('#greeting-modal')) return;
+            launchFirework(e.clientX, e.clientY);
+        });
+
+        // 監聽首次任意互動（觸控/滑鼠/按鍵），確保瀏覽器阻擋自動播放時能立即解鎖
+        const unlockAudioOnFirstGesture = () => {
+            if (!bgMusicStarted && soundEnabled) {
+                playRandomMusic(false);
+            }
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        };
+        window.addEventListener('touchstart', unlockAudioOnFirstGesture, { once: true, passive: true });
+        window.addEventListener('keydown', unlockAudioOnFirstGesture, { once: true });
+
+        // 腳本載入後立刻嘗試播放音樂（不等 window.onload，爭取最快播放）
+        playRandomMusic(false);
+
+        let isCelebrating = false;
+
+        function animate() {
+            // 產生淡淡的殘影效果讓煙火更流暢
+            ctx.fillStyle = 'rgba(9, 10, 15, 0.25)';
+            ctx.fillRect(0, 0, width, height);
+
+            stars.forEach(s => { s.update(); s.draw(); });
+
+            // 若在跨年慶祝模式中，持續自動施放煙火
+            if (isCelebrating && Math.random() < 0.06) {
+                launchFirework(
+                    Math.random() * width * 0.8 + width * 0.1,
+                    Math.random() * height * 0.5 + height * 0.1,
+                    true // 自動煙火靜音避免過於吵雜
+                );
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // ==========================================
+        // 3. 跨年倒數邏輯 (目標：2027/01/01 00:00:00)
+        // ==========================================
+        let targetDate = new Date('2027-01-01T00:00:00').getTime();
+        const daysEl = document.getElementById('days');
+        const hoursEl = document.getElementById('hours');
+        const minutesEl = document.getElementById('minutes');
+        const secondsEl = document.getElementById('seconds');
+        const greetingModal = document.getElementById('greeting-modal');
+        const headerSection = document.getElementById('header-section');
+        const countdownPanel = document.getElementById('countdown-panel');
+        const finalOverlay = document.getElementById('final-countdown-overlay');
+        const finalNumber = document.getElementById('final-countdown-number');
+        let lastFinalSec = -1;
+
+        function playTickSound(isFinal = false) {
+            if (!soundEnabled) return;
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+
+            // 主提示音 (最後 3 秒音調更高、更有張力)
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = isFinal ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(isFinal ? 987.77 : 587.33, now);
+            osc.frequency.exponentialRampToValueAtTime(isFinal ? 1174.66 : 440, now + 0.18);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(isFinal ? 0.35 : 0.25, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+
+            // 加入心跳/鐘聲低音共鳴，讓倒數更有現場感
+            const subOsc = audioCtx.createOscillator();
+            const subGain = audioCtx.createGain();
+            subOsc.type = 'sine';
+            subOsc.frequency.setValueAtTime(isFinal ? 150 : 110, now);
+            subOsc.frequency.exponentialRampToValueAtTime(50, now + 0.15);
+
+            subGain.gain.setValueAtTime(0.2, now);
+            subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+            subOsc.connect(subGain);
+            subGain.connect(audioCtx.destination);
+            subOsc.start(now);
+            subOsc.stop(now + 0.2);
+        }
+
+        // 使用瀏覽器內建語音合成播放人聲倒數
+        function speakCountdown(text, isCelebration = false) {
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel(); // 清除前一句避免延遲疊音
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-TW';
+            utterance.rate = isCelebration ? 1.0 : 1.15;
+            utterance.pitch = isCelebration ? 1.15 : 1.0;
+            utterance.volume = 1.0;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function playCelebrationChime() {
+            if (!soundEnabled) return;
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            // 跨年歸零的華麗大三和弦音效
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+                gain.gain.linearRampToValueAtTime(0.2, now + idx * 0.06 + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 1.2);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.06);
+                osc.stop(now + idx * 0.06 + 1.25);
+            });
+        }
+
+        function padZero(num) {
+            return String(num).padStart(2, '0');
+        }
+
+        function triggerCelebration() {
+            if (isCelebrating) return;
+            isCelebrating = true;
+            finalOverlay.classList.add('hidden');
+            headerSection.style.opacity = '1';
+            countdownPanel.style.opacity = '1';
+            playCelebrationChime();
+            speakCountdown('新年快樂！', true);
+
+            // 連發煙火開場
+            for (let i = 0; i < 6; i++) {
+                setTimeout(() => {
+                    launchFirework(
+                        Math.random() * width * 0.7 + width * 0.15,
+                        Math.random() * height * 0.4 + height * 0.15
+                    );
+                }, i * 350);
+            }
+
+            // 顯示新年祝賀卡
+            setTimeout(() => {
+                greetingModal.classList.add('show');
+            }, 600);
+        }
+
+        function updateCountdown() {
+            const now = new Date().getTime();
+            const distance = targetDate - now;
+
+            if (distance <= 0) {
+                daysEl.textContent = '00';
+                hoursEl.textContent = '00';
+                minutesEl.textContent = '00';
+                secondsEl.textContent = '00';
+                triggerCelebration();
+                return;
+            }
+
+            // 最後 10 秒突顯倒數效果
+            const totalSeconds = Math.ceil(distance / 1000);
+            if (totalSeconds <= 10 && totalSeconds >= 1) {
+                if (lastFinalSec !== totalSeconds) {
+                    lastFinalSec = totalSeconds;
+                    headerSection.style.opacity = '0.15';
+                    countdownPanel.style.opacity = '0.15';
+                    finalOverlay.classList.remove('hidden');
+                    finalNumber.textContent = totalSeconds;
+                    // 重新觸發縮放淡入動畫
+                    finalNumber.classList.remove('final-countdown-animate');
+                    void finalNumber.offsetWidth;
+                    finalNumber.classList.add('final-countdown-animate');
+                    playTickSound(totalSeconds <= 3);
+                    speakCountdown(String(totalSeconds));
+                }
+            } else {
+                finalOverlay.classList.add('hidden');
+                headerSection.style.opacity = '1';
+                countdownPanel.style.opacity = '1';
+            }
+
+            const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+
+            daysEl.textContent = padZero(days);
+            hoursEl.textContent = padZero(hours);
+            minutesEl.textContent = padZero(minutes);
+            secondsEl.textContent = padZero(seconds);
+        }
+
+        setInterval(updateCountdown, 1000);
+        updateCountdown();
+
+        // ==========================================
+        // 4. 按鈕互動與訊息提示
+        // ==========================================
+        const toastEl = document.getElementById('toast');
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.style.opacity = '1';
+            setTimeout(() => { toastEl.style.opacity = '0'; }, 2200);
+        }
+
+        document.getElementById('close-modal-btn').addEventListener('click', () => {
+            greetingModal.classList.remove('show');
+        });
+
+        document.getElementById('copy-wish-btn').addEventListener('click', () => {
+            const text = '2027 新年快樂！願您在新的一年裡：歲歲平安、萬事順遂、璀璨耀眼！🎉✨';
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('已複製新年祝福語，快分享給好友吧！');
+        });
+
+        window.onload = function () {
+            animate();
+            // 再次確認嘗試播放音樂
+            if (!bgMusicStarted && soundEnabled) {
+                playRandomMusic(false);
+            }
+        };
+    </script>
+</body>
+</html>
